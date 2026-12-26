@@ -16,6 +16,11 @@ export default function SoundLab({ color }: { color: Colorway }) {
   const [volume, setVolume] = useState(0.6)
   const [profile, setProfile] = usePersist<number[]>('profile', [0, 0, 0, 0, 0])
   const [useProfile, setUseProfile] = useState(true)
+  const [score, setScore] = useState(0)
+  const [streak, setStreak] = useState(0)
+  const [bestScore, setBestScore] = usePersist<number>('beat-best', 0)
+  const [beatMsg, setBeatMsg] = useState('Press Play or tap below to start')
+  const pulseRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     audio.set({ preset, noise, street: street && playing, pan: pos.x, depth: pos.y, volume, profile: useProfile ? profile : [0, 0, 0, 0, 0] })
@@ -30,7 +35,21 @@ export default function SoundLab({ color }: { color: Colorway }) {
     const loop = () => {
       frame = requestAnimationFrame(loop)
       if (!visible) return
-      if (audio.playing) audio.analyser.getByteFrequencyData(data); else data.fill(0)
+      if (audio.playing) {
+        audio.analyser.getByteFrequencyData(data)
+        const { phase } = audio.beatPhase()
+        if (pulseRef.current) {
+          const p = Math.max(0, 1 - phase * 2.5)
+          pulseRef.current.style.transform = `scale(${1 + p * 0.12})`
+          pulseRef.current.style.opacity = String(0.35 + p * 0.65)
+        }
+      } else {
+        data.fill(0)
+        if (pulseRef.current) {
+          pulseRef.current.style.transform = 'scale(1)'
+          pulseRef.current.style.opacity = '0.35'
+        }
+      }
       const size = c.width, mid = size / 2
       g.clearRect(0, 0, size, size)
       for (let i = 0; i < 72; i++) {
@@ -54,6 +73,29 @@ export default function SoundLab({ color }: { color: Colorway }) {
   const toggle = async () => {
     if (playing) { audio.stop(); setPlaying(false); setStreet(false) }
     else { await audio.play(); setPlaying(true) }
+  }
+  const tapBeat = async () => {
+    if (!playing) {
+      await audio.play()
+      setPlaying(true)
+      setBeatMsg('Loop started — tap on each kick!')
+      return
+    }
+    const { errorMs } = audio.beatPhase()
+    let pts = 0
+    let label = 'Off beat'
+    if (errorMs <= 90) { pts = 100; label = 'Perfect!' }
+    else if (errorMs <= 180) { pts = 50; label = 'Good' }
+    if (pts > 0) {
+      const nextScore = score + pts + streak * 10
+      setScore(nextScore)
+      setStreak((s) => s + 1)
+      if (nextScore > bestScore) setBestScore(nextScore)
+      setBeatMsg(`${label} +${pts + streak * 10}`)
+    } else {
+      setStreak(0)
+      setBeatMsg(`Off beat (${errorMs} ms)`)
+    }
   }
   const place = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -133,6 +175,25 @@ export default function SoundLab({ color }: { color: Colorway }) {
           {profileBands.map((f, i) => <span key={f}><i style={{ height: 6 + profile[i] * 7 }} />{f >= 1000 ? f / 1000 + 'k' : f}<b>+{profile[i]}</b></span>)}
         </div>
         <label className="check"><input type="checkbox" checked={useProfile} onChange={(e) => setUseProfile(e.target.checked)} /> Apply my profile to the loop</label>
+      </div>
+      <div className="beat-game">
+        <div>
+          <h3>Beat game</h3>
+          <p className="muted">Tap in time with the 104 BPM demo loop. Streak bonuses multiply your score.</p>
+          <p className="beat-status" role="status">{beatMsg}</p>
+        </div>
+        <div className="beat-actions">
+          <div className="beat-pulse-wrap">
+            <div className="beat-pulse" ref={pulseRef} aria-hidden="true" />
+            <button type="button" className="btn primary" onClick={tapBeat}>Tap beat</button>
+          </div>
+          <div className="beat-stats">
+            <span>Score <b>{score}</b></span>
+            <span>Streak <b>{streak}</b></span>
+            <span>Best <b>{bestScore}</b></span>
+          </div>
+          <button type="button" className="btn small" onClick={() => { setScore(0); setStreak(0); setBeatMsg('Score reset — tap in time!') }}>Reset</button>
+        </div>
       </div>
     </section>
   )

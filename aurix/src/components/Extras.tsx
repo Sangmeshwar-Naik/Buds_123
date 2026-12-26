@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Pause, Play, RotateCcw } from 'lucide-react'
 import { inr, products, type Colorway, type Product } from '../data'
 import { thumb } from '../lib/thumbs'
 
@@ -78,6 +79,133 @@ const faqs = [
   ['What is a safe listening volume?', 'Lower is safer. A common guide is no more than 60% volume for 60 minutes before taking a break.'],
   ['Do the earbuds work with iPhone and Android?', 'The concept design uses standard Bluetooth, which both support. Line needs a USB-C port.'],
 ]
+
+const fitQuestions = [
+  {
+    q: 'How do standard medium earbuds usually feel?',
+    a: [
+      ['Tight or achy', 'S'],
+      ['Comfortable', 'M'],
+      ['Loose or they slip out', 'L'],
+    ],
+  },
+  {
+    q: 'How does bass sound with standard tips?',
+    a: [
+      ['Thin or leaky', 'L'],
+      ['Full and clear', 'M'],
+      ['Too much pressure', 'S'],
+    ],
+  },
+  {
+    q: 'Where do you wear them most?',
+    a: [
+      ['Long desk sessions', 'S'],
+      ['Daily commute', 'M'],
+      ['Running or gym', 'L'],
+    ],
+  },
+] as const
+
+const tipDetails = {
+  S: { label: 'Small (S)', note: 'Gentler seal for narrower ear canals and long, fatigue-free sessions.' },
+  M: { label: 'Medium (M)', note: 'Balanced everyday seal that fits most ears out of the box.' },
+  L: { label: 'Large (L)', note: 'Wider seal to lock in bass and keep buds steady when moving.' },
+} as const
+
+export function FitGuide() {
+  const [answers, setAnswers] = useState<Array<'S' | 'M' | 'L'>>([])
+  const step = answers.length
+  const pick = step === fitQuestions.length
+    ? (['M', 'S', 'L'] as ('S' | 'M' | 'L')[]).sort((a, b) => answers.filter((x) => x === b).length - answers.filter((x) => x === a).length)[0]
+    : null
+
+  return (
+    <section className="fit-guide pad" id="fit">
+      <div className="head">
+        <h2>Ear tip fit guide</h2>
+        <p>Three quick questions to find your recommended silicone tip size.</p>
+      </div>
+      <div className="fit-box">
+        <div className="steps" aria-hidden="true">
+          {fitQuestions.map((_, i) => <i key={i} className={i < step ? 'done' : ''} />)}
+        </div>
+        {pick ? (
+          <div className="fit-result" aria-live="polite">
+            <span className="badge">Recommended size</span>
+            <h3>{tipDetails[pick].label}</h3>
+            <p>{tipDetails[pick].note}</p>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setAnswers([])}>Start again</button>
+              <a className="btn primary" href="#bundle">Add tips to bundle</a>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <h3>{fitQuestions[step].q}</h3>
+            <div className="chips">
+              {fitQuestions[step].a.map(([label, size]) => (
+                <button key={label} type="button" onClick={() => setAnswers([...answers, size])}>{label}</button>
+              ))}
+            </div>
+            {step > 0 && <button type="button" className="link" onClick={() => setAnswers(answers.slice(0, -1))}>Back</button>}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+const SIXTY_MIN = 60 * 60
+
+export function ListeningTimer({ onBreak }: { onBreak: (msg: string) => void }) {
+  const [seconds, setSeconds] = useState(SIXTY_MIN)
+  const [running, setRunning] = useState(false)
+
+  useEffect(() => {
+    if (!running) return
+    const t = window.setInterval(() => {
+      setSeconds((s) => {
+        if (s <= 1) {
+          setRunning(false)
+          onBreak('60 minutes up — take a short listening break.')
+          return 0
+        }
+        return s - 1
+      })
+    }, 1000)
+    return () => clearInterval(t)
+  }, [running, onBreak])
+
+  const mins = String(Math.floor(seconds / 60)).padStart(2, '0')
+  const secs = String(seconds % 60).padStart(2, '0')
+  const pct = ((SIXTY_MIN - seconds) / SIXTY_MIN) * 100
+
+  return (
+    <section className="timer-sec pad" id="timer">
+      <div className="timer-card">
+        <div>
+          <span className="eyebrow">Safe listening</span>
+          <h2>60-minute break reminder</h2>
+          <p className="muted">A simple 60/60 habit: keep volume around 60% and rest your ears every 60 minutes.</p>
+        </div>
+        <div className="timer-controls">
+          <div className="timer-readout" aria-live="off">{mins}:{secs}</div>
+          <div className="meter"><i style={{ width: `${pct}%` }} /></div>
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => { if (seconds === 0) setSeconds(SIXTY_MIN); setRunning((r) => !r) }}>
+              {running ? <><Pause size={16} /> Pause</> : <><Play size={16} /> {seconds === SIXTY_MIN ? 'Start timer' : 'Resume'}</>}
+            </button>
+            <button type="button" className="btn" onClick={() => { setRunning(false); setSeconds(SIXTY_MIN) }}>
+              <RotateCcw size={16} /> Reset
+            </button>
+          </div>
+          {seconds === 0 && <p className="timer-done" role="alert">Time for a 5-minute break from headphones.</p>}
+        </div>
+      </div>
+    </section>
+  )
+}
 
 export function Faq() {
   const [open, setOpen] = useState(0)

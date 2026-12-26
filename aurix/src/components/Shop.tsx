@@ -39,12 +39,12 @@ function Card({ p, color, ready, wished, compared, onWish, onOpen, onAdd, onComp
 
 type Props = {
   color: Colorway; filters: ShopFilters; setFilters: (f: ShopFilters) => void
-  wishlist: number[]; compare: number[]
+  wishlist: number[]; compare: number[]; recent: number[]
   onWish: (id: number) => void; onOpen: (p: Product) => void; onAdd: (p: Product, c: string) => void
   onCompare: (id: number) => void; onShowCompare: () => void
 }
 
-export default function Shop({ color = colorways[0], filters, setFilters, wishlist, compare, onWish, onOpen, onAdd, onCompare, onShowCompare }: Props) {
+export default function Shop({ color = colorways[0], filters, setFilters, wishlist, compare, recent, onWish, onOpen, onAdd, onCompare, onShowCompare }: Props) {
   const [ref, visible] = useOnScreen<HTMLElement>()
   const set = (patch: Partial<ShopFilters>) => setFilters({ ...filters, ...patch })
   const list = useMemo(() => {
@@ -86,6 +86,19 @@ export default function Shop({ color = colorways[0], filters, setFilters, wishli
         </AnimatePresence>
       </motion.div>
       {!list.length && <div className="empty"><p>Nothing matches those filters.</p><button className="btn" onClick={() => setFilters(defaultFilters)}>Clear filters</button></div>}
+      {recent.length > 0 && (
+        <div className="recent-wrap">
+          <h3>Recently viewed</h3>
+          <div className="recent-list">
+            {recent.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => Boolean(p)).map((p) => (
+              <button key={p.id} type="button" className="recent-item" onClick={() => onOpen(p)}>
+                <img src={thumb(p.kind, color)} alt="" />
+                <div><strong>{p.name}</strong><span>{inr(p.price)}</span></div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <AnimatePresence>
         {visible && compare.length > 0 && (
           <motion.div className="compare-bar" initial={{ y: 90 }} animate={{ y: 0 }} exit={{ y: 90 }}>

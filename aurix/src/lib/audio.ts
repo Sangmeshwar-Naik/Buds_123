@@ -25,6 +25,7 @@ class Engine {
   private timer = 0
   private step = 0
   private next = 0
+  private beatZero = 0
   private settings = { preset: 'balanced' as Preset, noise: 'off' as Noise, street: false, pan: 0, depth: 0, volume: 0.6, profile: [0, 0, 0, 0, 0] }
   playing = false
 
@@ -135,6 +136,8 @@ class Engine {
     if (this.playing) return
     this.playing = true
     this.next = ctx.currentTime + 0.05
+    this.beatZero = this.next
+    this.step = 0
     this.schedule()
     this.timer = window.setInterval(this.schedule, 50)
   }
@@ -144,6 +147,16 @@ class Engine {
     clearInterval(this.timer)
     this.set({ street: false })
     this.ctx?.suspend()
+  }
+
+  /** Returns current beat phase (0..1) and ms distance to nearest beat at 104 BPM. */
+  beatPhase() {
+    if (!this.playing || !this.ctx) return { phase: 0, errorMs: 0 }
+    const beat = 60 / 104
+    const elapsed = Math.max(0, this.ctx.currentTime - this.beatZero)
+    const phase = (elapsed % beat) / beat
+    const dist = Math.min(phase, 1 - phase) * beat * 1000
+    return { phase, errorMs: Math.round(dist) }
   }
 
   /** A tone that slowly gets louder, for the listening profile. */

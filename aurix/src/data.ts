@@ -38,5 +38,19 @@ export const products: Product[] = [
   { id: 6, name: 'Line', kind: 'wired', category: 'Wired', price: 1499, tagline: 'No battery, no wait.', description: 'Wired USB-C earphones with a braided cable and in-line microphone.', features: ['USB-C plug', 'Braided cable', 'In-line controls', 'No charging needed'], hours: 0, anc: false, latency: 5, weight: '14 g', driver: '10 mm', water: 'IPX2' },
 ]
 
+export type BundleOption = { id: string; name: string; price: number; note: string }
+
+export const bundleCovers: BundleOption[] = [
+  { id: 'sleeve', name: 'Soft silicone sleeve', price: 599, note: 'Grippy matte wrap with dust plug' },
+  { id: 'clip', name: 'Carabiner shell', price: 899, note: 'Clip-on armour for backpacks' },
+  { id: 'knit', name: 'Woven hard case', price: 1199, note: 'Textured shell with felt lining' },
+]
+
+export const bundleTips: BundleOption[] = [
+  { id: 'silicone', name: 'Silicone tips (S / M / L)', price: 399, note: 'Three spare pairs in soft silicone' },
+  { id: 'foam', name: 'Memory foam tips', price: 699, note: 'Slow-rebound seal for extra isolation' },
+  { id: 'wing', name: 'Sport wing tips', price: 599, note: 'Ear-hook fins for running' },
+]
+
 export const inr = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)

@@ -1,27 +1,69 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Check, Minus, Plus, Trash2 } from 'lucide-react'
+import { Check, Minus, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
 import { colorways, inr, products, type Colorway, type Product } from '../data'
 import { thumb } from '../lib/thumbs'
-import type { Line, Order } from '../lib/store'
+import type { Line, Order, Review } from '../lib/store'
 import Modal from './Modal'
 import Viewer from './Viewer'
 import Swatches from './Swatches'
 
 export const findProduct = (id: number) => products.find((p) => p.id === id)!
 export const findColor = (id: string) => colorways.find((c) => c.id === id) ?? colorways[0]
-export const subtotalOf = (lines: Line[]) => lines.reduce((s, l) => s + findProduct(l.productId).price * l.qty, 0)
+export const subtotalOf = (lines: Line[]) => lines.reduce((s, l) => s + (l.unitPrice ?? findProduct(l.productId).price) * l.qty, 0)
 
-export function QuickView({ product, start, onAdd, onClose }: { product: Product; start: Colorway; onAdd: (p: Product, c: string, engraving?: string) => void; onClose: () => void }) {
+type QuickProps = {
+  product: Product
+  start: Colorway
+  onAdd: (p: Product, c: string, engraving?: string) => void
+  onShare: (url: string) => void
+  reviews: Review[]
+  onSaveReview: (r: Review) => void
+  onDeleteReview: (id: string) => void
+  onClose: () => void
+}
+
+export function QuickView({ product, start, onAdd, onShare, reviews, onSaveReview, onDeleteReview, onClose }: QuickProps) {
   const [color, setColor] = useState(start)
   const [engraving, setEngraving] = useState('')
+  const [author, setAuthor] = useState('')
+  const [body, setBody] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
   const hasCase = product.kind === 'stem' || product.kind === 'pod' || product.kind === 'gaming'
+  const productReviews = reviews.filter((r) => r.productId === product.id)
+
+  const share = async () => {
+    const url = `${window.location.origin}${window.location.pathname}?product=${product.id}&color=${color.id}`
+    try { await navigator.clipboard.writeText(url) } catch { /* fallback below */ }
+    window.history.replaceState(null, '', `?product=${product.id}&color=${color.id}`)
+    onShare(url)
+  }
+
+  const submitReview = (e: FormEvent) => {
+    e.preventDefault()
+    const cleanText = body.trim()
+    if (!cleanText) return
+    onSaveReview({
+      id: editingId ?? `rev-${Date.now()}`,
+      productId: product.id,
+      author: author.trim() || 'You',
+      text: cleanText,
+      updatedAt: Date.now(),
+    })
+    setAuthor('')
+    setBody('')
+    setEditingId(null)
+  }
+
   return (
     <Modal title={product.name} onClose={onClose} wide>
       <div className="quick">
         <Viewer kind={product.kind} color={color} engraving={hasCase ? engraving : ''} label={`${product.name} in ${color.name}`} />
         <div>
           <p>{product.description}</p>
-          <Swatches value={color} onChange={setColor} />
+          <div className="row between">
+            <Swatches value={color} onChange={setColor} />
+            <button type="button" className="btn small" onClick={share}><Share2 size={14} /> Share link</button>
+          </div>
           {hasCase && (
             <label className="stack engrave-quick">Case engraving (up to 12 characters)
               <input value={engraving} maxLength={12} onChange={(e) => setEngraving(e.target.value.slice(0, 12))} placeholder="Optional text" />
@@ -30,6 +72,34 @@ export function QuickView({ product, start, onAdd, onClose }: { product: Product
           <ul className="ticks">{product.features.map((f) => <li key={f}><Check size={16} />{f}</li>)}</ul>
           <button className="btn primary full" onClick={() => onAdd(product, color.id, hasCase ? engraving : undefined)}>Add to bag, {inr(product.price)}</button>
         </div>
+      </div>
+      <div className="reviews-box">
+        <h3>Your review</h3>
+        <p className="muted">Saved only in your browser. AURIX is a demo and does not publish or invent reviews.</p>
+        <form className="review-form" onSubmit={submitReview}>
+          <input value={author} maxLength={40} onChange={(e) => setAuthor(e.target.value)} placeholder="Your name (optional)" aria-label="Your name" />
+          <textarea value={body} maxLength={300} rows={2} onChange={(e) => setBody(e.target.value)} placeholder="Write your own note or review…" aria-label="Your review" required />
+          <div className="row">
+            <button type="submit" className="btn small primary">{editingId ? 'Save changes' : 'Post review'}</button>
+            {editingId && <button type="button" className="btn small" onClick={() => { setEditingId(null); setAuthor(''); setBody('') }}>Cancel</button>}
+          </div>
+        </form>
+        {productReviews.length > 0 && (
+          <ul className="review-list">
+            {productReviews.map((r) => (
+              <li key={r.id}>
+                <div>
+                  <strong>{r.author}</strong> <span className="muted">· Saved in your browser</span>
+                  <p>{r.text}</p>
+                </div>
+                <div className="row">
+                  <button type="button" className="icon" aria-label="Edit review" onClick={() => { setEditingId(r.id); setAuthor(r.author === 'You' ? '' : r.author); setBody(r.text) }}><Pencil size={15} /></button>
+                  <button type="button" className="icon" aria-label="Delete review" onClick={() => onDeleteReview(r.id)}><Trash2 size={15} /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Modal>
   )
@@ -90,10 +160,12 @@ export function Cart({ lines, code, setCode, setQty, onClose, onCheckout }: Cart
           <p className="muted">{shipping ? `Add ${inr(2999 - subtotal + discount)} for free shipping.` : 'You have free shipping.'}</p>
           {lines.map((l) => {
             const p = findProduct(l.productId), c = findColor(l.color)
+            const unit = l.unitPrice ?? p.price
             return (
               <div className="line" key={l.key}>
                 <img src={thumb(p.kind, c)} alt="" />
-                <div><b>{p.name}</b><span>{c.name}, {inr(p.price)}{l.engraving ? ` · Engraved “${l.engraving}”` : ''}</span>
+                <div><b>{p.name}</b><span>{c.name}, {inr(unit)}{l.engraving ? ` · Engraved “${l.engraving}”` : ''}</span>
+                  {l.note && <span>{l.note}</span>}
                   <div className="qty">
                     <button onClick={() => setQty(l.key, l.qty - 1)} aria-label={`One fewer ${p.name}`}><Minus size={14} /></button>{l.qty}
                     <button onClick={() => setQty(l.key, l.qty + 1)} disabled={l.qty >= 10} aria-label={`One more ${p.name}`}><Plus size={14} /></button>
