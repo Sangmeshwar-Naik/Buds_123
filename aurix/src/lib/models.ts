@@ -67,8 +67,45 @@ export function chargingCase(m: Mats) {
   hinge.add(mesh(new RoundedBoxGeometry(2.4, 0.55, 1.15, 6, 0.27), m.body, [0, 0.27, 0.5]))
   g.add(hinge)
   g.add(mesh(new THREE.SphereGeometry(0.05, 16, 12), m.glow, [0, -0.15, 0.58]))
+  const engraveMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
+  const engraveMesh = mesh(new THREE.PlaneGeometry(1.5, 0.42), engraveMat, [0, -0.45, 0.585])
+  engraveMesh.visible = false
+  g.add(engraveMesh)
   g.userData.lid = hinge
+  g.userData.engraveMesh = engraveMesh
   return g
+}
+
+export function setCaseEngraving(root: THREE.Group, text: string, color: string) {
+  const target = root.userData.engraveMesh as THREE.Mesh | undefined
+  if (!target) return
+  const clean = text.trim().slice(0, 12)
+  const mat = target.material as THREE.MeshBasicMaterial
+  if (mat.map) {
+    mat.map.dispose()
+    mat.map = null
+  }
+  if (!clean) {
+    target.visible = false
+    return
+  }
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 144
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, c.width, c.height)
+    ctx.fillStyle = color
+    ctx.font = '700 54px Archivo, system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(clean, c.width / 2, c.height / 2)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.needsUpdate = true
+  mat.map = tex
+  mat.needsUpdate = true
+  target.visible = true
 }
 
 const tube = (pts: [number, number, number][], r: number, m: THREE.Material) =>
@@ -83,6 +120,13 @@ function inline(m: Mats) {
   tip.rotation.x = -H
   tip.scale.setScalar(0.85)
   g.add(tip)
+  return g
+}
+
+export function singleBud(c: Colorway): THREE.Group {
+  const m = materials(c)
+  const g = bud('stem', m)
+  g.userData.mats = m
   return g
 }
 
@@ -105,6 +149,7 @@ export function buildModel(kind: Kind, c: Colorway): THREE.Group {
     root.userData.budB = b
     root.userData.lid = box.userData.lid
     root.userData.caseBox = box
+    root.userData.engraveMesh = box.userData.engraveMesh
     root.add(a, b, box)
   } else if (kind === 'over') {
     root.add(mesh(new THREE.TorusGeometry(1.45, 0.14, 20, 64, Math.PI), m.body, [0, 0.25, 0]))

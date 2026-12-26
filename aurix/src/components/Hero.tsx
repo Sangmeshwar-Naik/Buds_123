@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import type { Colorway } from '../data'
 import { inr, products } from '../data'
 import Viewer from './Viewer'
 import Swatches from './Swatches'
 
-type Props = { color: Colorway; onColor: (c: Colorway) => void; onBuy: () => void }
+type Props = { color: Colorway; onColor: (c: Colorway) => void; onBuy: (engraving?: string) => void }
 
 export default function Hero({ color, onColor, onBuy }: Props) {
+  const [engraving, setEngraving] = useState('')
   return (
     <section className="hero" id="home">
       <h1 aria-label="Sound without weight">
@@ -20,12 +22,16 @@ export default function Hero({ color, onColor, onBuy }: Props) {
           </span>
         ))}
       </h1>
-      <Viewer kind="stem" color={color} label={`AURIX Buds Pro earbuds in ${color.name}`} />
+      <Viewer kind="stem" color={color} engraving={engraving} label={`AURIX Buds Pro earbuds in ${color.name}`} />
       <div className="hero-foot">
         <p>Buds Pro: noise cancelling earbuds with 32 hours of listening. Drag them around, then pick a colour.</p>
         <Swatches value={color} onChange={onColor} />
+        <label className="engrave-field">
+          <span>Engrave case</span>
+          <input value={engraving} maxLength={12} onChange={(e) => setEngraving(e.target.value.slice(0, 12))} placeholder="Up to 12 chars" aria-label="Case engraving, up to 12 characters" />
+        </label>
         <div className="row">
-          <button className="btn primary" onClick={onBuy}>Add Buds Pro, {inr(products[0].price)}</button>
+          <button className="btn primary" onClick={() => onBuy(engraving)}>Add Buds Pro, {inr(products[0].price)}</button>
           <a className="btn" href="#lab">Hear the sound lab</a>
         </div>
       </div>

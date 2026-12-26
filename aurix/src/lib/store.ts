@@ -16,5 +16,5 @@ export function usePersist<T>(key: string, initial: T) {
   return [value, setValue] as const
 }
 
-export type Line = { key: string; productId: number; color: string; qty: number }
+export type Line = { key: string; productId: number; color: string; qty: number; engraving?: string }
 export type Order = { id: string; placedAt: number; total: number; name: string; city: string; payment: string; items: Line[] }

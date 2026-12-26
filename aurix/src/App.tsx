@@ -4,6 +4,7 @@ import { Command as CommandIcon, Menu, Moon, ShoppingBag, Sun, X } from 'lucide-
 import { colorways, products, type Product } from './data'
 import { usePersist, type Line, type Order } from './lib/store'
 import Hero from './components/Hero'
+import Story from './components/Story'
 import Exploded from './components/Exploded'
 import ZeroG from './components/ZeroG'
 import SoundLab from './components/SoundLab'
@@ -68,12 +69,13 @@ export default function App() {
   }, [])
 
   const notify = (text: string) => setToast({ id: Date.now(), text })
-  const add = (p: Product, c: string) => {
-    const key = `${p.id}-${c}`
+  const add = (p: Product, c: string, engraving?: string) => {
+    const clean = engraving?.trim().slice(0, 12) || ''
+    const key = clean ? `${p.id}-${c}-${clean}` : `${p.id}-${c}`
     setCart((prev) => prev.some((l) => l.key === key)
       ? prev.map((l) => (l.key === key ? { ...l, qty: Math.min(10, l.qty + 1) } : l))
-      : [...prev, { key, productId: p.id, color: c, qty: 1 }])
-    notify(`${p.name} added to your bag`)
+      : [...prev, { key, productId: p.id, color: c, qty: 1, ...(clean ? { engraving: clean } : {}) }])
+    notify(`${p.name}${clean ? ` (“${clean}”)` : ''} added to your bag`)
   }
   const setQty = (key: string, qty: number) => setCart((prev) => (qty <= 0 ? prev.filter((l) => l.key !== key) : prev.map((l) => (l.key === key ? { ...l, qty } : l))))
   const toggleWish = (id: number) => {
@@ -119,8 +121,9 @@ export default function App() {
       </header>
 
       <main>
-        <Hero color={color} onColor={(c) => setColorId(c.id)} onBuy={() => add(products[0], color.id)} />
+        <Hero color={color} onColor={(c) => setColorId(c.id)} onBuy={(eng) => add(products[0], color.id, eng)} />
         <Statement />
+        <Story color={color} />
         <Exploded color={color} />
         <Shop color={color} filters={filters} setFilters={setFilters} wishlist={wishlist} compare={compare}
           onWish={toggleWish} onOpen={setQuick} onAdd={add} onCompare={toggleCompare} onShowCompare={() => setPanel('compare')} />

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Colorway, Kind } from '../data'
-import { buildModel, disposeObject, makeStage, type ModelMaterials } from '../lib/models'
+import { buildModel, disposeObject, makeStage, setCaseEngraving, type ModelMaterials } from '../lib/models'
 import { thumb } from '../lib/thumbs'
 import { useOnScreen } from '../lib/hooks'
 
-type Props = { kind: Kind; color: Colorway; label: string }
+type Props = { kind: Kind; color: Colorway; label: string; engraving?: string }
 
 /** A live 3D model: drag or use arrow keys to turn it. */
-export default function Viewer({ kind, color, label }: Props) {
+export default function Viewer({ kind, color, label, engraving = '' }: Props) {
   const [ref, visible] = useOnScreen<HTMLDivElement>()
   const [noGl, setNoGl] = useState(false)
   const state = useRef<{
@@ -154,10 +154,15 @@ export default function Viewer({ kind, color, label }: Props) {
     const scene = state.current.scene
     if (!scene) return
     const model = buildModel(kind, color)
+    setCaseEngraving(model, engraving, color.accent)
     scene.add(model)
     state.current.model = model
     return () => { scene.remove(model); disposeObject(model); state.current.model = undefined }
   }, [kind])
+
+  useEffect(() => {
+    if (state.current.model) setCaseEngraving(state.current.model, engraving, color.accent)
+  }, [engraving, color])
 
   return (
     <div className="viewer" ref={ref} tabIndex={0} role="img" aria-label={`${label}. Drag or use arrow keys to rotate.`}>

@@ -40,8 +40,22 @@ select option{background:var(--surface)}
 .hero-foot p{max-width:300px;margin:0;color:var(--muted);font-size:14px}
 .swatches{display:flex;gap:10px;align-items:center}.swatches button{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--b) 50%,var(--a) 50%);border:2px solid var(--swatch-ring);transition:transform .2s}
 .swatches button:hover{transform:scale(1.15)}.swatches button[aria-checked=true]{border-color:var(--swatch-active);transform:scale(1.18)}.swatches span{font-size:13px;min-width:48px}
+.engrave-field{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}.engrave-field input{width:140px}
+.engrave-quick{margin-top:14px}
 
 .statement p{font-size:clamp(28px,4.6vw,64px);font-stretch:112%;font-weight:600;line-height:1.18;max-width:1100px;margin:0 auto}
+
+.story-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:start}
+.story-stage-wrap{position:sticky;top:84px;display:grid;gap:16px}
+.story-stage{height:clamp(280px,48vh,480px);position:relative;border:1px solid var(--line);border-radius:24px;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%);overflow:hidden}
+.story-stage canvas,.story-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.story-nav{justify-content:center}
+.story-steps{display:grid;gap:28vh;padding-block:12vh}
+.story-card{padding:28px;border:1px solid var(--line);border-radius:22px;background:var(--surface);opacity:.45;transition:opacity .35s,border-color .35s}
+.story-card.active{opacity:1;border-color:var(--accent)}
+.story-card .eyebrow{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-fg);margin-bottom:8px}
+.story-card h3{font-size:clamp(24px,3vw,36px);margin-bottom:10px}
+.story-card p{margin:0;color:var(--muted)}
 
 .exploded{text-align:center;background:var(--surface)}.exploded .head{margin-inline:auto}
 .stage{height:clamp(260px,46vw,500px);position:relative}.stage canvas{position:absolute;inset:0}
@@ -113,7 +127,8 @@ select option{background:var(--surface)}
 
 @media(max-width:900px){
   .burger{display:grid}.nav nav{display:none;position:absolute;top:100%;left:0;right:0;background:var(--bg);padding:20px 5vw;flex-direction:column;align-items:flex-start;border-bottom:1px solid var(--line)}.nav nav.open{display:flex}
-  .lab-grid,.quick,.faq{grid-template-columns:1fr}
+  .lab-grid,.quick,.faq,.story-grid{grid-template-columns:1fr}
+  .story-stage-wrap{position:static}.story-steps{gap:18px;padding-block:0}
 }
 @media(max-width:600px){
   .pad{padding:70px 5vw}.hero h1{font-size:clamp(46px,17vw,90px);flex-direction:column;align-items:center}.hero-foot{justify-content:center}.hero-foot p{text-align:center}.hero-foot .row{justify-content:center}

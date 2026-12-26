@@ -11,17 +11,24 @@ export const findProduct = (id: number) => products.find((p) => p.id === id)!
 export const findColor = (id: string) => colorways.find((c) => c.id === id) ?? colorways[0]
 export const subtotalOf = (lines: Line[]) => lines.reduce((s, l) => s + findProduct(l.productId).price * l.qty, 0)
 
-export function QuickView({ product, start, onAdd, onClose }: { product: Product; start: Colorway; onAdd: (p: Product, c: string) => void; onClose: () => void }) {
+export function QuickView({ product, start, onAdd, onClose }: { product: Product; start: Colorway; onAdd: (p: Product, c: string, engraving?: string) => void; onClose: () => void }) {
   const [color, setColor] = useState(start)
+  const [engraving, setEngraving] = useState('')
+  const hasCase = product.kind === 'stem' || product.kind === 'pod' || product.kind === 'gaming'
   return (
     <Modal title={product.name} onClose={onClose} wide>
       <div className="quick">
-        <Viewer kind={product.kind} color={color} label={`${product.name} in ${color.name}`} />
+        <Viewer kind={product.kind} color={color} engraving={hasCase ? engraving : ''} label={`${product.name} in ${color.name}`} />
         <div>
           <p>{product.description}</p>
           <Swatches value={color} onChange={setColor} />
+          {hasCase && (
+            <label className="stack engrave-quick">Case engraving (up to 12 characters)
+              <input value={engraving} maxLength={12} onChange={(e) => setEngraving(e.target.value.slice(0, 12))} placeholder="Optional text" />
+            </label>
+          )}
           <ul className="ticks">{product.features.map((f) => <li key={f}><Check size={16} />{f}</li>)}</ul>
-          <button className="btn primary full" onClick={() => onAdd(product, color.id)}>Add to bag, {inr(product.price)}</button>
+          <button className="btn primary full" onClick={() => onAdd(product, color.id, hasCase ? engraving : undefined)}>Add to bag, {inr(product.price)}</button>
         </div>
       </div>
     </Modal>
@@ -86,7 +93,7 @@ export function Cart({ lines, code, setCode, setQty, onClose, onCheckout }: Cart
             return (
               <div className="line" key={l.key}>
                 <img src={thumb(p.kind, c)} alt="" />
-                <div><b>{p.name}</b><span>{c.name}, {inr(p.price)}</span>
+                <div><b>{p.name}</b><span>{c.name}, {inr(p.price)}{l.engraving ? ` · Engraved “${l.engraving}”` : ''}</span>
                   <div className="qty">
                     <button onClick={() => setQty(l.key, l.qty - 1)} aria-label={`One fewer ${p.name}`}><Minus size={14} /></button>{l.qty}
                     <button onClick={() => setQty(l.key, l.qty + 1)} disabled={l.qty >= 10} aria-label={`One more ${p.name}`}><Plus size={14} /></button>
@@ -181,6 +188,9 @@ export function Track({ orders, onClose }: { orders: Order[]; onClose: () => voi
           {order ? (
             <>
               <p>{inr(order.total)} to {order.city}, {order.payment.toLowerCase()}.</p>
+              {order.items.some((i) => i.engraving) && (
+                <p className="muted">Engraving: {order.items.filter((i) => i.engraving).map((i) => `${findProduct(i.productId).name} (“${i.engraving}”)`).join(', ')}</p>
+              )}
               <ol className="timeline">{stages.map((s, i) => <li key={s} className={i <= at ? 'done' : ''}>{s}</li>)}</ol>
               <p className="muted">Demo timing: one step every 20 seconds.</p>
             </>
