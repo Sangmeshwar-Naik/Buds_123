@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import { Command as CommandIcon, Menu, ShoppingBag, X } from 'lucide-react'
+import { Command as CommandIcon, Menu, Moon, ShoppingBag, Sun, X } from 'lucide-react'
 import { colorways, products, type Product } from './data'
 import { usePersist, type Line, type Order } from './lib/store'
 import Hero from './components/Hero'
@@ -31,6 +31,7 @@ function Statement() {
 }
 
 export default function App() {
+  const [theme, setTheme] = usePersist<'dark' | 'light'>('theme', 'dark')
   const [colorId, setColorId] = usePersist('color', 'volt')
   const [cart, setCart] = usePersist<Line[]>('cart', [])
   const [wishlist, setWishlist] = usePersist<number[]>('wishlist', [])
@@ -47,6 +48,11 @@ export default function App() {
   const { scrollYProgress } = useScroll()
 
   useEffect(() => { document.documentElement.style.setProperty('--accent', color.accent) }, [color])
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f6fa' : '#0a0b10')
+  }, [theme])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 2600)
@@ -87,6 +93,7 @@ export default function App() {
     { label: 'Show saved products', run: () => { setFilters({ ...defaultFilters, saved: true }); jump('shop') } },
     ...links.map(([id, l]) => ({ label: `Go to ${l}`, run: () => jump(id) })),
     ...colorways.map((c) => ({ label: `Colour: ${c.name}`, run: () => setColorId(c.id) })),
+    { label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`, run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
   ]
   const close = () => setPanel(null)
 
@@ -100,6 +107,9 @@ export default function App() {
           <button onClick={() => { setMenu(false); setPanel('track') }}>Track order</button>
         </nav>
         <div className="row">
+          <button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} title="Toggle theme">
+            {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
           <button className="icon" onClick={() => setPanel('palette')} aria-label="Quick search (Ctrl K)" title="Ctrl + K"><CommandIcon size={19} /></button>
           <button className="bag" onClick={() => setPanel('cart')} aria-label={`Open bag, ${count} items`}>
             <ShoppingBag size={18} /><motion.b key={count} initial={{ scale: 1.8 }} animate={{ scale: 1 }}>{count}</motion.b>

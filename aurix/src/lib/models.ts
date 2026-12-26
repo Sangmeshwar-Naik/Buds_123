@@ -5,7 +5,8 @@ import type { Colorway, Kind } from '../data'
 
 /* Every product picture on the site is built here from code, so there are no image files to license. */
 
-type Mats = ReturnType<typeof materials>
+export type ModelMaterials = ReturnType<typeof materials>
+type Mats = ModelMaterials
 export function materials(c: Colorway) {
   return {
     body: new THREE.MeshPhysicalMaterial({ color: c.body, roughness: 0.22, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12 }),
@@ -88,6 +89,7 @@ function inline(m: Mats) {
 export function buildModel(kind: Kind, c: Colorway): THREE.Group {
   const m = materials(c)
   const root = new THREE.Group()
+  root.userData.mats = m
   if (kind === 'stem' || kind === 'pod' || kind === 'gaming') {
     const a = bud(kind, m)
     a.position.set(1.05, 0.55, 0.2)
@@ -99,6 +101,10 @@ export function buildModel(kind: Kind, c: Colorway): THREE.Group {
     box.position.set(0, -1.55, -0.4)
     box.scale.setScalar(0.9)
     ;(box.userData.lid as THREE.Group).rotation.x = -1.7
+    root.userData.budA = a
+    root.userData.budB = b
+    root.userData.lid = box.userData.lid
+    root.userData.caseBox = box
     root.add(a, b, box)
   } else if (kind === 'over') {
     root.add(mesh(new THREE.TorusGeometry(1.45, 0.14, 20, 64, Math.PI), m.body, [0, 0.25, 0]))

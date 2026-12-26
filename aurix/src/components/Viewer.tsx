@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Colorway, Kind } from '../data'
-import { buildModel, disposeObject, makeStage } from '../lib/models'
+import { buildModel, disposeObject, makeStage, type ModelMaterials } from '../lib/models'
 import { thumb } from '../lib/thumbs'
 import { useOnScreen } from '../lib/hooks'
 
@@ -11,8 +11,28 @@ type Props = { kind: Kind; color: Colorway; label: string }
 export default function Viewer({ kind, color, label }: Props) {
   const [ref, visible] = useOnScreen<HTMLDivElement>()
   const [noGl, setNoGl] = useState(false)
-  const state = useRef<{ scene?: THREE.Scene; model?: THREE.Group; visible: boolean; ry: number; rx: number; drag: boolean; vx: number }>({ visible: false, ry: -0.3, rx: 0, drag: false, vx: 0 })
+  const state = useRef<{
+    scene?: THREE.Scene
+    model?: THREE.Group
+    visible: boolean
+    ry: number
+    rx: number
+    drag: boolean
+    vx: number
+    targetBody: THREE.Color
+    targetAccent: THREE.Color
+  }>({
+    visible: false,
+    ry: -0.3,
+    rx: 0,
+    drag: false,
+    vx: 0,
+    targetBody: new THREE.Color(color.body),
+    targetAccent: new THREE.Color(color.accent),
+  })
   state.current.visible = visible
+  state.current.targetBody.set(color.body)
+  state.current.targetAccent.set(color.accent)
 
   useEffect(() => {
     const host = ref.current!
@@ -70,11 +90,47 @@ export default function Viewer({ kind, color, label }: Props) {
       if (!s.visible || !s.model) return
       const t = now / 1000
       if (!s.drag) { s.ry += s.vx + (calm ? 0 : 0.003); s.vx *= 0.93 }
-      const intro = calm ? 1 : 1 - Math.pow(1 - Math.min(1, (now - born) / 1600), 4)
-      s.model.rotation.y = s.ry + pointerX * 0.5 - (1 - intro) * 4
+      const raw = calm ? 1 : Math.min(1, (now - born) / 1700)
+      const intro = calm ? 1 : 1 - Math.pow(1 - raw, 4)
+
+      // Smoothly transition colorway materials
+      const mats = s.model.userData.mats as ModelMaterials | undefined
+      if (mats) {
+        const lerpRate = calm ? 1 : 0.1
+        mats.body.color.lerp(s.targetBody, lerpRate)
+        mats.glow.color.lerp(s.targetAccent, lerpRate)
+        mats.glow.emissive.lerp(s.targetAccent, lerpRate)
+      }
+
+      // Case opens and earbuds fly out on page load
+      const lid = s.model.userData.lid as THREE.Group | undefined
+      const budA = s.model.userData.budA as THREE.Group | undefined
+      const budB = s.model.userData.budB as THREE.Group | undefined
+      if (lid && budA && budB) {
+        const lidP = calm ? 1 : 1 - Math.pow(1 - Math.min(1, raw / 0.48), 3)
+        lid.rotation.x = THREE.MathUtils.lerp(0, -1.7, lidP)
+        const flyRaw = calm ? 1 : Math.max(0, Math.min(1, (raw - 0.22) / 0.78))
+        const flyP = calm ? 1 : 1 - Math.pow(1 - flyRaw, 3)
+        const arc = Math.sin(flyP * Math.PI) * 0.55
+        budA.position.set(
+          THREE.MathUtils.lerp(0.38, 1.05, flyP),
+          THREE.MathUtils.lerp(-1.45, 0.55, flyP) + arc,
+          THREE.MathUtils.lerp(-0.4, 0.2, flyP),
+        )
+        budB.position.set(
+          THREE.MathUtils.lerp(-0.38, -1.05, flyP),
+          THREE.MathUtils.lerp(-1.45, 0.25, flyP) + arc * 0.85,
+          THREE.MathUtils.lerp(-0.4, -0.2, flyP),
+        )
+        const budScale = THREE.MathUtils.lerp(0.45, 1, flyP)
+        budA.scale.setScalar(budScale)
+        budB.scale.setScalar(budScale)
+      }
+
+      s.model.rotation.y = s.ry + pointerX * 0.5 - (1 - intro) * 2.2
       s.model.rotation.x = s.rx + pointerY * 0.25
       s.model.position.y = calm ? 0 : Math.sin(t * 1.3) * 0.1
-      s.model.scale.setScalar(0.6 + 0.4 * intro)
+      s.model.scale.setScalar(0.75 + 0.25 * intro)
       renderer.render(scene, camera)
     }
     frame = requestAnimationFrame(loop)
@@ -100,8 +156,8 @@ export default function Viewer({ kind, color, label }: Props) {
     const model = buildModel(kind, color)
     scene.add(model)
     state.current.model = model
-    return () => { scene.remove(model); disposeObject(model) }
-  }, [kind, color])
+    return () => { scene.remove(model); disposeObject(model); state.current.model = undefined }
+  }, [kind])
 
   return (
     <div className="viewer" ref={ref} tabIndex={0} role="img" aria-label={`${label}. Drag or use arrow keys to rotate.`}>
