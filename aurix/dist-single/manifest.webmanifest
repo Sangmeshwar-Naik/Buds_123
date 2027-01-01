@@ -1,7 +1,7 @@
 {
-  "name": "AURIX — Sound without weight",
-  "short_name": "AURIX",
-  "description": "Concept earphone store with 3D product views, a playable sound lab and offline support.",
+  "name": "SA AUDIO — Sound without weight",
+  "short_name": "SA AUDIO",
+  "description": "SA AUDIO earbuds, neckband and over-ear headphones with 3D views, colour choices and offline support.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0a0b10",

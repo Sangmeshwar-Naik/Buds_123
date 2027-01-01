@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { Heart, Plus, Search } from 'lucide-react'
 import { colorways, inr, products, type Colorway, type Product } from '../data'
@@ -10,10 +10,12 @@ export const defaultFilters: ShopFilters = { category: 'All', query: '', sort: '
 
 type CardProps = {
   p: Product; color: Colorway; ready: boolean; wished: boolean; compared: boolean
-  onWish: () => void; onOpen: () => void; onAdd: () => void; onCompare: () => void
+  onWish: () => void; onOpen: () => void; onAdd: (c: string) => void; onCompare: () => void
 }
 
 function Card({ p, color, ready, wished, compared, onWish, onOpen, onAdd, onCompare }: CardProps) {
+  const [localColor, setLocalColor] = useState(color)
+  useEffect(() => { setLocalColor(color) }, [color])
   const mx = useMotionValue(0), my = useMotionValue(0)
   const rx = useSpring(useTransform(my, [-0.5, 0.5], [7, -7])), ry = useSpring(useTransform(mx, [-0.5, 0.5], [-7, 7]))
   return (
@@ -23,14 +25,21 @@ function Card({ p, color, ready, wished, compared, onWish, onOpen, onAdd, onComp
       onPointerLeave={() => { mx.set(0); my.set(0) }}>
       <button className="icon wish" aria-pressed={wished} aria-label={`${wished ? 'Remove' : 'Save'} ${p.name}`} onClick={onWish}><Heart size={19} fill={wished ? 'currentColor' : 'none'} /></button>
       <button className="shot" onClick={onOpen} aria-label={`View ${p.name} in 3D`}>
-        {ready && <img src={thumb(p.kind, color)} alt={`AURIX ${p.name}`} />}
+        {ready && <img src={thumb(p.kind, localColor)} alt={`${p.name} in ${localColor.name}`} />}
       </button>
       <div className="card-info">
         <div className="row between"><h3>{p.name}</h3><strong>{inr(p.price)}</strong></div>
-        <p>{p.tagline} {p.category}.</p>
+        <p>{p.tagline} {p.hours ? `${p.hours}H · ` : ''}{p.category}.</p>
+        <div className="card-swatches" role="radiogroup" aria-label={`${p.name} colour`}>
+          {colorways.map((c) => (
+            <button key={c.id} type="button" role="radio" aria-checked={localColor.id === c.id} aria-label={`${p.name} in ${c.name}`} title={c.name}
+              style={{ ['--a' as string]: c.accent, ['--b' as string]: c.body }} onClick={() => setLocalColor(c)} />
+          ))}
+          <span>{localColor.name}</span>
+        </div>
         <div className="row between">
           <label className="check"><input type="checkbox" checked={compared} onChange={onCompare} /> Compare</label>
-          <button className="btn small" onClick={onAdd}><Plus size={15} /> Add to bag</button>
+          <button className="btn small" onClick={() => onAdd(localColor.id)}><Plus size={15} /> Add {localColor.name.split(' ')[0]}</button>
         </div>
       </div>
     </motion.article>
@@ -82,7 +91,7 @@ export default function Shop({ color = colorways[0], filters, setFilters, wishli
       <motion.div layout className="grid">
         <AnimatePresence mode="popLayout">
           {list.map((p) => <Card key={p.id} p={p} color={color} ready={visible} wished={wishlist.includes(p.id)} compared={compare.includes(p.id)}
-            onWish={() => onWish(p.id)} onOpen={() => onOpen(p)} onAdd={() => onAdd(p, color.id)} onCompare={() => onCompare(p.id)} />)}
+            onWish={() => onWish(p.id)} onOpen={() => onOpen(p)} onAdd={(cid) => onAdd(p, cid)} onCompare={() => onCompare(p.id)} />)}
         </AnimatePresence>
       </motion.div>
       {!list.length && <div className="empty"><p>Nothing matches those filters.</p><button className="btn" onClick={() => setFilters(defaultFilters)}>Clear filters</button></div>}

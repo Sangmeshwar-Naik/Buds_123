@@ -21,6 +21,7 @@ export default function Viewer({ kind, color, label, engraving = '' }: Props) {
     vx: number
     targetBody: THREE.Color
     targetAccent: THREE.Color
+    born: number
   }>({
     visible: false,
     ry: -0.3,
@@ -29,6 +30,7 @@ export default function Viewer({ kind, color, label, engraving = '' }: Props) {
     vx: 0,
     targetBody: new THREE.Color(color.body),
     targetAccent: new THREE.Color(color.accent),
+    born: 0,
   })
   state.current.visible = visible
   state.current.targetBody.set(color.body)
@@ -53,8 +55,8 @@ export default function Viewer({ kind, color, label, engraving = '' }: Props) {
       const { clientWidth: w, clientHeight: h } = host
       renderer.setSize(w, h)
       camera.aspect = w / h
-      camera.position.set(0, 0.6, w / h < 1 ? 11 / Math.max(w / h, 0.6) : w / h > 1.6 ? 8.4 : 10.2)
-      camera.lookAt(0, -0.2, 0)
+      camera.position.set(0, 0.45, w / h < 1 ? 9.5 / Math.max(w / h, 0.62) : w / h > 1.6 ? 7.6 : 8.8)
+      camera.lookAt(0, -0.15, 0)
       camera.updateProjectionMatrix()
     }
     const ro = new ResizeObserver(resize)
@@ -84,44 +86,50 @@ export default function Viewer({ kind, color, label, engraving = '' }: Props) {
     host.addEventListener('keydown', key)
 
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let frame = 0, born = performance.now()
+    let frame = 0
+    s.born = performance.now()
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop)
       if (!s.visible || !s.model) return
       const t = now / 1000
       if (!s.drag) { s.ry += s.vx + (calm ? 0 : 0.003); s.vx *= 0.93 }
-      const raw = calm ? 1 : Math.min(1, (now - born) / 1700)
+      const raw = calm ? 1 : Math.min(1, (now - s.born) / 1700)
       const intro = calm ? 1 : 1 - Math.pow(1 - raw, 4)
 
-      // Smoothly transition colorway materials
+      // Smoothly transition colorway materials + subtle studio LED pulse
       const mats = s.model.userData.mats as ModelMaterials | undefined
       if (mats) {
         const lerpRate = calm ? 1 : 0.1
         mats.body.color.lerp(s.targetBody, lerpRate)
         mats.glow.color.lerp(s.targetAccent, lerpRate)
         mats.glow.emissive.lerp(s.targetAccent, lerpRate)
+        mats.glow.emissiveIntensity = calm ? 1.35 : 1.15 + Math.sin(t * 2.2) * 0.28
       }
 
-      // Case opens and earbuds fly out on page load
+      // Case opens and earbuds fly out on page load with individual counter-bobbing
       const lid = s.model.userData.lid as THREE.Group | undefined
       const budA = s.model.userData.budA as THREE.Group | undefined
       const budB = s.model.userData.budB as THREE.Group | undefined
       if (lid && budA && budB) {
-        const lidP = calm ? 1 : 1 - Math.pow(1 - Math.min(1, raw / 0.48), 3)
-        lid.rotation.x = THREE.MathUtils.lerp(0, -1.7, lidP)
-        const flyRaw = calm ? 1 : Math.max(0, Math.min(1, (raw - 0.22) / 0.78))
+        const lidP = calm ? 1 : 1 - Math.pow(1 - Math.min(1, raw / 0.45), 3)
+        lid.rotation.x = THREE.MathUtils.lerp(0, -1.75, lidP)
+        const flyRaw = calm ? 1 : Math.max(0, Math.min(1, (raw - 0.2) / 0.8))
         const flyP = calm ? 1 : 1 - Math.pow(1 - flyRaw, 3)
-        const arc = Math.sin(flyP * Math.PI) * 0.55
+        const arc = Math.sin(flyP * Math.PI) * 0.65
+        const bobA = calm ? 0 : Math.sin(t * 1.8) * 0.06 * flyP
+        const bobB = calm ? 0 : Math.sin(t * 1.8 + 1.4) * 0.06 * flyP
         budA.position.set(
-          THREE.MathUtils.lerp(0.38, 1.05, flyP),
-          THREE.MathUtils.lerp(-1.45, 0.55, flyP) + arc,
-          THREE.MathUtils.lerp(-0.4, 0.2, flyP),
+          THREE.MathUtils.lerp(0.45, 0.95, flyP),
+          THREE.MathUtils.lerp(-1.1, 0.66, flyP) + arc + bobA,
+          THREE.MathUtils.lerp(-0.25, 0.16, flyP),
         )
         budB.position.set(
-          THREE.MathUtils.lerp(-0.38, -1.05, flyP),
-          THREE.MathUtils.lerp(-1.45, 0.25, flyP) + arc * 0.85,
-          THREE.MathUtils.lerp(-0.4, -0.2, flyP),
+          THREE.MathUtils.lerp(-0.45, -0.95, flyP),
+          THREE.MathUtils.lerp(-1.1, 0.46, flyP) + arc * 0.85 + bobB,
+          THREE.MathUtils.lerp(-0.25, -0.16, flyP),
         )
+        budA.rotation.z = -0.1 + (calm ? 0 : Math.sin(t * 1.3) * 0.04)
+        budB.rotation.z = 0.1 + (calm ? 0 : Math.cos(t * 1.3) * 0.04)
         const budScale = THREE.MathUtils.lerp(0.45, 1, flyP)
         budA.scale.setScalar(budScale)
         budB.scale.setScalar(budScale)
@@ -157,6 +165,7 @@ export default function Viewer({ kind, color, label, engraving = '' }: Props) {
     setCaseEngraving(model, engraving, color.accent)
     scene.add(model)
     state.current.model = model
+    state.current.born = performance.now()
     return () => { scene.remove(model); disposeObject(model); state.current.model = undefined }
   }, [kind])
 
